@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="hi-Latn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Har zubaan mein tum</title>
+<meta name="claude:search" content="A full-screen musical love note. The words I love you in dozens of languages fly past, and thousands of them settle into a glowing word-mosaic portrait of a woman in a gold crown, then swirl into a beating heart and back. Tap to start, drag to tilt, tap a word to see its language.">
+<style>
+/* Candle-lit night: one fixed palette in both themes. Umber black, candle gold, rose. */
+:root{color-scheme:dark;--night:#0d0604;--cream:#fff1dc;--gold:#f3bd6a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--night);color:var(--cream);font:17px/1.5 "Playfair Display",Georgia,serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,500&display=swap">
+</head><body>
+
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#say{position:fixed;left:0;right:0;top:9vh;margin:0;padding:0 24px;text-align:center;font-style:italic;font-weight:500;font-size:clamp(28px,7.4vw,46px);line-height:1.2;text-wrap:balance;pointer-events:none;text-shadow:0 2px 24px #0d0604,0 0 8px #0d0604;opacity:0;transform:translateY(10px);transition:opacity .7s,transform .7s}
+#say.on{opacity:1;transform:none}
+#say::before{content:'';position:fixed;z-index:-1;left:0;right:0;top:-9vh;height:36vh;background:linear-gradient(#0d0604f0 45%,transparent)}
+@media(min-aspect-ratio:1/1){#say{left:5vw;right:auto;width:27vw;top:38vh;padding:0;text-align:left;font-size:clamp(26px,3.4vw,50px)}#say::before{left:-5vw;right:auto;width:40vw;top:-38vh;height:100vh;background:linear-gradient(90deg,#0d0604d0 40%,transparent)}}
+#tag{position:fixed;left:0;top:0;padding:3px 14px;border-radius:16px;background:#2a130be6;border:1px solid #f3bd6a80;font-style:italic;font-size:17px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s}
+#tag.on{opacity:1}
+#bar{position:fixed;right:12px;bottom:12px;display:flex;gap:8px;opacity:0;visibility:hidden;transition:opacity .6s}
+body.go #bar{opacity:.75;visibility:visible}
+#bar button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid #fff1dc40;background:#1c0d08b0;font-size:15px}
+#bar button[aria-pressed=false]{text-decoration:line-through}
+#start{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:90px 24px 9vh;background:linear-gradient(transparent,#0d0604e8 40%);transition:opacity .8s,visibility .8s}
+#start h1{margin:0;font-size:clamp(36px,10vw,52px);line-height:1.05;font-weight:700;text-wrap:balance}
+#start p{margin:0;max-width:30ch}
+#start button{min-height:54px;padding:0 34px;border:0;border-radius:27px;background:var(--gold);color:#2a1206;font-weight:700;font-size:19px}
+#start button:disabled{background:#4a3226;color:var(--cream)}
+body.go #start{opacity:0;visibility:hidden}
+</style>
+<canvas id="c" aria-label="Hazaaron 'I love you' se bani tasveer"></canvas>
+<p id="say" aria-live="polite"></p>
+<div id="tag"></div>
+<div id="bar"><button id="bm" aria-pressed="true">Awaaz</button><button id="br">Phir se</button></div>
+<div id="start"><h1>Har zubaan mein tum</h1><p id="hint">Headphone laga lo, aur end tak dekhna.</p><button id="go" disabled>Load ho raha hai</button></div>
+
+<script type="module">
+const $=i=>document.getElementById(i),{sin,cos,exp,PI,sqrt,min,max,abs,floor,random,log,hypot}=Math;
+const mix=(a,b,k)=>a+(b-a)*k,ease=(a,b,t)=>{const x=min(max((t-a)/(b-a),0),1);return x*x*(3-2*x)};
+
+// ---------- "I love you", one line per language ----------
+const LANG=`English|I love you
+Hindi|मैं तुमसे प्यार करता हूँ
+Marathi|माझं तुझ्यावर प्रेम आहे
+Gujarati|હું તને પ્રેમ કરું છું
+Punjabi|ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ
+Bengali|আমি তোমাকে ভালোবাসি
+Tamil|நான் உன்னை காதலிக்கிறேன்
+Telugu|నేను నిన్ను ప్రేమిస్తున్నాను
+Kannada|ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ
+Malayalam|ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു
+Odia|ମୁଁ ତୁମକୁ ଭଲପାଏ
+Assamese|মই তোমাক ভাল পাওঁ
+Nepali|म तिमीलाई माया गर्छु
+Sanskrit|अहं त्वयि स्निह्यामि
+Urdu|میں تم سے پیار کرتا ہوں
+Sinhala|මම ඔයාට ආදරෙයි
+French|Je t’aime
+Spanish|Te amo
+Italian|Ti amo
+Portuguese|Eu te amo
+German|Ich liebe dich
+Dutch|Ik hou van jou
+Afrikaans|Ek is lief vir jou
+Danish|Jeg elsker dig
+Norwegian|Jeg elsker deg
+Swedish|Jag älskar dig
+Icelandic|Ég elska þig
+Finnish|Minä rakastan sinua
+Estonian|Ma armastan sind
+Latvian|Es tevi mīlu
+Lithuanian|Aš tave myliu
+Polish|Kocham cię
+Czech|Miluji tě
+Slovak|Ľúbim ťa
+Hungarian|Szeretlek
+Romanian|Te iubesc
+Bulgarian|Обичам те
+Russian|Я тебя люблю
+Ukrainian|Я тебе кохаю
+Serbian|Волим те
+Croatian|Volim te
+Slovenian|Ljubim te
+Greek|Σ’ αγαπώ
+Albanian|Të dua
+Turkish|Seni seviyorum
+Armenian|Ես քեզ սիրում եմ
+Georgian|მიყვარხარ
+Arabic|أحبك
+Persian|دوستت دارم
+Hebrew|אני אוהב אותך
+Swahili|Nakupenda
+Zulu|Ngiyakuthanda
+Indonesian|Aku cinta kamu
+Malay|Saya cintakan awak
+Filipino|Mahal kita
+Vietnamese|Anh yêu em
+Thai|ผมรักคุณ
+Chinese|我爱你
+Japanese|愛してる
+Korean|사랑해
+Irish|Tá mé i ngrá leat
+Welsh|Dw i’n dy garu di
+Hawaiian|Aloha au iā ʻoe
+Catalan|T’estimo
+Basque|Maite zaitut
+Esperanto|Mi amas vin`.split('\n').map(l=>l.split('|'));
+
+// ---------- Story, in seconds of the song ----------
+// Beat every 0.5714 s from 0.245 s. The clip is 15.4 s; the music after it was written for this page.
+const BEAT=.5714,FIRST=.245,END=47,bt=n=>FIRST+n*BEAT;
+const beat=t=>exp(-4*(((t-FIRST)/BEAT%1+1)%1));
+// Places are in pixels of her photo.
+const L_EYE=[552,816],R_EYE=[702,824],SMILE=[612,1012],BLUE=[474,495],RED=[724,524],HOME=[592,790];
+let first; // the first word, filled in once the words are laid out
+// time, place, width of the view, turn, tilt. The camera eases from one row to the next.
+const KEYS=()=>[[0,...first,60,0,0],[bt(2),...first,72,0,0],[bt(11),...HOME,780,0,0],[bt(14),...HOME,730,0,0],
+ [bt(16),...L_EYE,360,-.12,.05],[bt(18),...L_EYE,320,-.05,.03],[bt(19.2),...R_EYE,340,.1,.04],[bt(21),...R_EYE,300,.16,.02],[bt(22.4),...SMILE,360,.05,-.08],[bt(25.6),...SMILE,310,-.08,-.04],
+ [bt(27.4),...BLUE,360,-.2,.14],[bt(29.4),...BLUE,310,-.12,.1],[bt(31),...RED,350,.2,.12],[bt(33),...RED,300,.14,.08],
+ [bt(36),...HOME,740,.42,0],[bt(39.5),...HOME,700,-.4,.1],[bt(43),...HOME,740,0,0],[bt(47),...HOME,1000,0,0],[bt(55),...HOME,940,0,0],[bt(60),...HOME,780,-.25,.05],[bt(67),...HOME,700,.25,.04],[bt(75),...HOME,730,0,0],[END,...HOME,730,0,0]];
+const SAY=[[.15,2.2,'2026 khatam hone se pehle, ye tumhare liye'],[2.9,bt(10),'ek pyaar, har zubaan mein'],[bt(11.4),bt(15),'aur dheere dheere wo sab tum ban gaya'],
+ [bt(16.4),bt(20.8),'ye aankhein'],[bt(22.4),bt(26),'ye muskaan'],[bt(27.6),bt(33.4),'aur ye taaj, bilkul sahi sar pe'],[bt(35.6),bt(42),'meri queen'],
+ [bt(46.6),bt(54.6),`mera dil, ${LANG.length} bhaashaon mein`],[bt(59.5),bt(66),'har bhaasha mein ek hi baat'],[bt(67.5),END-.6,'I love you']];
+const TOUCH=[[bt(16.2),L_EYE],[bt(19.4),R_EYE],[bt(22.6),SMILE],[bt(27.6),BLUE],[bt(31.2),RED]];
+
+// ---------- Words on a texture ----------
+const gl=$('c').getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
+const CELL=93,PAD=16,FS=54,AT=2048;
+function atlas(){
+  const c=document.createElement('canvas');c.width=c.height=AT;const g=c.getContext('2d');
+  g.fillStyle='#000';g.fillRect(0,0,AT,AT);g.fillStyle='#fff';g.font=`700 ${FS}px "Playfair Display",Georgia,"Noto Serif",serif`;g.textBaseline='middle';g.textAlign='center';
+  let x=0,y=0;const R=[];
+  for(const[,w]of LANG){const m=min(g.measureText(w).width,900),W=Math.ceil(m)+PAD*2;if(x+W>AT){x=0;y+=CELL}
+    g.save();g.beginPath();g.rect(x+3,y+3,W-6,CELL-6);g.clip();g.fillText(w,x+W/2,y+CELL/2+2,900);g.restore();R.push([x,y,W,m]);x+=W}
+  return[c,R];
+}
+// ---------- Lay the words out in rows: fine over the photo, larger in the dark around it ----------
+let W=[];
+function layout(R){
+  const D=[],put=(x,y,k,s)=>{const[u,v,w]=R[k],sc=s/FS;
+    // a place for every word in the heart
+    let a;do a=random()*2*PI;while(random()*18>hypot(48*sin(a)**2*cos(a),-13*sin(a)+10*sin(2*a)+6*sin(3*a)+4*sin(4*a)));
+    const f=random()<.3?1:Math.pow(random(),.45),hx=Math.pow(sin(a),3),hy=(13*cos(a)-5*cos(2*a)-2*cos(3*a)-cos(4*a))/16;
+    D.push(x,y,w*sc,CELL*sc, u/AT,v/AT,w/AT,CELL/AT, ...(D.length?[random(),random(),random(),random()]:[.1,1,.3,.5]), hx*f*350,-hy*f*350,(random()<.5?1:-1)*150*sqrt(max(1-f*f,0)),0);W.push([x,y,(R[k][3])*sc/2,s*.6,k])};
+  const s=5.7,lh=6.1,cy=905,cx=610,w0=R[0][3]*s/FS;first=[cx,cy];put(cx,cy,0,s);
+  const row=(y,x0,x1,s,skip)=>{let x=x0-random()*30;while(x<x1){let k=floor(random()*LANG.length),w=R[k][3]*s/FS;const L=cx-w0/2-2;
+    if(skip&&x<L)for(let i=0;i<90&&x+w>L;i++){k=floor(random()*LANG.length);w=R[k][3]*s/FS}
+    if(skip&&x<L&&x+w>L){x=cx+w0/2+3;continue}
+    if(!(skip&&x+w>cx-w0/2-2&&x<cx+w0/2+2)&&!(s>8&&x+w>-10&&x<1090&&y>120&&y<1358))put(x+w/2,y,k,s);x+=w+s*.42}};
+  for(let y=cy-lh*127;y<1352;y+=lh)row(y,0,1080,s,abs(y-cy)<1);
+  const big=innerWidth>innerHeight?[-1100,2300]:[-160,1340];
+  for(let y=-560;y<2150;y+=17.5)row(y,...big,16);
+  return new Float32Array(D);
+}
+
+// ---------- Drawing ----------
+const VS=`#version 300 es
+precision highp float;
+in vec2 q;in vec4 box,uv,rnd,heart;
+uniform vec4 uCam;uniform vec2 uRot,uRes;uniform float uT,uBeat,uFly,uScat,uSwirl,uHeart,uCrown,uFirst;
+out vec2 vU,vP;out vec4 vR;out float vFade,vLod;
+float relief(vec2 p){vec2 a=(p-vec2(600.,850.))/vec2(330.,430.),b=(p-vec2(600.,1420.))/vec2(560.,260.);return (190.*exp(-dot(a,a)*1.3)+90.*exp(-dot(b,b)*1.6))*smoothstep(0.,.3,length(uRot));} // flat and true to the photo when seen from the front
+mat2 ro(float a){return mat2(cos(a),-sin(a),sin(a),cos(a));}
+void main(){
+ vec2 c=box.xy,o=q*box.zw*.5;float S=uCam.z;vec3 p=vec3(c,relief(c)*(1.-uHeart));vec3 f=vec3(uCam.xy,relief(uCam.xy)*(1.-uHeart));
+ float me=step(.5,float(gl_InstanceID));
+ // at the start words hang at many depths and glide into one sheet
+ p.z+=(rnd.x-.62)*S*1.7*uScat*me;p.xy+=(rnd.yz-.5)*S*.3*uScat*me;
+ // the swirl, then the heart
+ float d=smoothstep(rnd.w*.4,.6+rnd.w*.4,uHeart);
+ vec3 h=heart.xyz*(1.+.09*uBeat);h.xz=ro(sin(uT*.8)*.5)*h.xz;h+=vec3(592.,800.,0.);
+ float far=max(step(.5,rnd.x),step(10.,box.w*.58));h=mix(h,vec3(592.+(760.+500.*rnd.y)*cos(rnd.z*6.283+uT*.25),800.+(rnd.w-.5)*2200.,(760.+500.*rnd.y)*sin(rnd.z*6.283+uT*.25)-300.),far);
+ p=mix(p,h,d);float fly=4.*d*(1.-d);
+ vec3 r=p-vec3(592.,800.,0.);r.xz=ro(fly*(1.+rnd.y*1.5))*r.xz;r.xy=ro(fly*(.5+rnd.z*.9))*r.xy;p=r*(1.+fly*(.2+.5*rnd.x))+vec3(592.,800.,0.);
+ // gold rises from the crown
+ float up=step(.955,rnd.z)*step(330.,c.x)*step(c.x,810.)*step(300.,c.y)*step(c.y,610.)*uCrown,k=fract(uT*.22+rnd.x*3.);
+ p.y-=up*k*420.;p.x+=up*sin(k*7.+rnd.y*9.)*40.*k;p.z+=up*60.;o*=1.+up*.5;
+ o*=1.+d*(1.-far)*mix(.9,-.35,smoothstep(120.,340.,heart.y));p.xy+=o;
+ vec3 v=p-f;v.xz=ro(uRot.x)*v.xz;v.yz=ro(uRot.y)*v.yz;
+ float F=S*1.9+260.*step(200.,S)*0.,w=1.-v.z/F;
+ vec2 s=v.xy/S*2.;s.y=-s.y;s*=uCam.w*vec2(uRes.y/uRes.x,1.);
+ gl_Position=vec4(s,0.,max(w,.0001));if(w<.12)gl_Position=vec4(9.,9.,9.,1.);
+ vFade=smoothstep(.12,.4,w)*mix(1.,clamp(1.5-w*.55,.12,1.),max(uScat,uHeart*.7))*(up>0.?sin(k*3.1416)*1.8:1.);
+ vFade*=mix(1.,uFirst,me)*mix(1.,mix(.62,.5,far),d);vFade*=mix(1.,.12+.88*smoothstep(10.,150.,length(heart.xy-vec2(0.,-75.))),d*(1.-far));
+ vU=uv.xy+(q*.5+.5)*uv.zw;vP=c+q*box.zw*.5;vR=vec4(rnd.xyz,d);vR.w=d;
+}`;
+const FS_=`#version 300 es
+precision highp float;
+in vec2 vU,vP;in vec4 vR;in float vFade,vLod;out vec4 O;
+uniform sampler2D uA,uI;uniform float uT,uBeat,uPhoto,uVivid,uCrown;uniform vec4 uF,uTap;
+vec3 pic(vec2 p,float l){return textureLod(uI,vec2(p.x/1080.,(p.y-130.)/1220.),l).rgb*step(0.,p.x)*step(p.x,1080.)*step(130.,p.y)*step(p.y,1350.);}
+void main(){
+ float a=texture(uA,vU).r,h=textureLod(uA,vU,4.2).r;
+ vec3 warm=vR.x<.45?vec3(1.,.74,.38):vR.x<.75?vec3(.93,.46,.36):vec3(1.,.9,.7);warm*=.35+.65*vR.y;
+ vec3 im=max(pic(vP,.3)-.05,0.)*1.05;float lum=dot(im,vec3(.3,.59,.11));
+ vec3 ph=mix(vec3(lum)*vec3(1.12,.98,.82),im,uVivid);ph=pow(ph,vec3(1.05))*1.75;ph=ph/(1.+dot(ph,vec3(.3,.59,.11))*.22)+warm*.016;
+ vec3 c=mix(warm,ph,uPhoto);
+ float gold=smoothstep(.12,.35,im.r-im.b)*step(vP.y,625.);float tw=pow(.5+.5*sin(uT*4.+vR.z*90.),8.);
+ c+=gold*uCrown*(vec3(1.5,1.,.35)*tw*.7+im*.12);
+ c=mix(c,mix(vec3(1.35,.2,.24),vec3(1.4,.62,.4),vR.x*vR.x)*(.35+.65*vR.y)*(1.+.5*uBeat),vR.w*.9);
+ // touch: the place lights up in its own colours and a ring runs out
+ float d=distance(vP,uF.xy);float lit=exp(-d*d/(uF.z*uF.z))*uF.w;c+=(im*.75+vec3(.1,.05,.015))*lit;
+ float e=distance(vP,uTap.xy)-uTap.z;c+=vec3(1.3,.8,.4)*exp(-e*e/500.)*uTap.w;
+ c*=1.+.1*uBeat;
+ O=vec4(c*(a*1.2+h*.62)*vFade,1.);
+}`;
+const BG_V=`#version 300 es
+in vec2 q;uniform vec4 uCam;uniform vec2 uRes;out vec2 p;void main(){gl_Position=vec4(q,0.,1.);p=uCam.xy+q*vec2(1.,-1.)*vec2(uRes.x/uRes.y,1.)*uCam.z*.5/uCam.w;}`;
+const BG_F=`#version 300 es
+precision highp float;in vec2 p;out vec4 O;uniform float uHeart,uBeat;
+void main(){ float d=distance(p,vec2(592.,800.));
+ vec3 c=vec3(.05,.023,.015)+vec3(.32,.05,.05)*exp(-d*d/150000.)*uHeart*(.5+.5*uBeat);O=vec4(c,1.);}`;
+function prog(v,f){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
+  gl.bindAttribLocation(p,0,'q');['box','uv','rnd','heart'].forEach((n,i)=>gl.bindAttribLocation(p,i+1,n));gl.linkProgram(p);
+  const u={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name]=[gl.getUniformLocation(p,a.name),a.type]}return{p,u}}
+function set(P,o){gl.useProgram(P.p);for(const k in P.u){const[l,t]=P.u[k],v=o[k];if(t===gl.SAMPLER_2D)gl.uniform1i(l,k==='uA'?0:1);else if(t===gl.FLOAT)gl.uniform1f(l,v);else if(t===gl.FLOAT_VEC2)gl.uniform2fv(l,v);else gl.uniform4fv(l,v)}}
+function tex(n,src){gl.activeTexture(gl.TEXTURE0+n);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}
+let words,back,vaW,count,keys,ratio=min(devicePixelRatio||1,2);
+function build(img){
+  const[c,R]=atlas(),D=layout(R);count=D.length/16;keys=KEYS();
+  tex(0,c);tex(1,img);words=prog(VS,FS_);back=prog(BG_V,BG_F);
+  vaW=gl.createVertexArray();gl.bindVertexArray(vaW);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,D,gl.STATIC_DRAW);
+  for(let i=0;i<4;i++){gl.enableVertexAttribArray(i+1);gl.vertexAttribPointer(i+1,4,gl.FLOAT,false,64,i*16);gl.vertexAttribDivisor(i+1,1)}
+}
+function size(){const c=$('c');c.width=innerWidth*ratio|0;c.height=innerHeight*ratio|0;gl.viewport(0,0,c.width,c.height)}
+addEventListener('resize',size);
+
+// ---------- One frame ----------
+let turn=0,tilt=0,drag=null,tapAt=-9,tapPos=[0,0],view,tagAt=null,spoken='';
+const wide=()=>min(innerWidth/innerHeight,.64); // how much of the height one view-width takes
+function camera(t){
+  let i=0;while(i<keys.length-2&&t>=keys[i+1][0])i++;const a=keys[i],b=keys[i+1],k=ease(a[0],b[0],t);
+  const S=exp(mix(log(a[3]),log(b[3]),k)),m=abs(a[3]-b[3])<1?k:(S-a[3])/(b[3]-a[3]),z=a[3]>400!==b[3]>400?mix(k,m,.5):k;
+  return[mix(a[1],b[1],z)+sin(t*.7)*S*.008,mix(a[2],b[2],z)+cos(t*.9)*S*.008,S,mix(a[4],b[4],k),mix(a[5],b[5],k)];
+}
+function frame(t,now){
+  const[x,y,S,ry,rx]=camera(t),b=beat(t),heart=ease(bt(43),bt(47.5),t)*(1-ease(bt(55),bt(59.5),t));
+  let f=[0,0,1,0];for(const[at,p]of TOUCH)if(t>at&&t<at+3.2)f=[...p,mix(18,95,ease(at,at+1.2,t)),ease(at,at+.4,t)*(1-ease(at+1.4,at+3.1,t))*(.8+.3*b)];
+  const age=now-tapAt,intro=ease(-.2,.5,t);
+  view={x,y,S,z:wide()};
+  const u={uCam:[x,y,S,wide()],uRot:[ry+turn+.05*sin(t*.6)*ease(bt(9),bt(12),t),rx+tilt],uRes:[innerWidth,innerHeight],uT:t,uBeat:b*(t<END-2?1:0),uScat:1-ease(bt(5),bt(11.5),t),uHeart:heart,
+    uCrown:ease(bt(27),bt(29),t)*(1-ease(bt(41),bt(44),t))+ease(bt(60),bt(64),t),uFirst:ease(bt(1.2),bt(4),t),uPhoto:ease(bt(8),bt(12.4),t),uVivid:.45+.55*ease(bt(33),bt(38),t),
+    uF:f,uTap:[...tapPos,age*330,age<4?exp(-age*1.3)*1.4:0]};
+  gl.disable(gl.BLEND);gl.bindVertexArray(vaW);set(back,u);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);set(words,u);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,count);
+  const s=playing?SAY.find(s=>t>=s[0]&&t<s[1]):null;$('say').classList.toggle('on',!!s);if(s&&s[2]!==spoken)$('say').textContent=spoken=s[2];
+  // name the language of the word being touched
+  let at=null;for(const[a,p]of TOUCH)if(t>a+.5&&t<a+1.9)at=p;if(age<2.4)at=tapPos;
+  if(at&&playing){if(tagAt!==at){tagAt=at;const w=nearest(at);$('tag').textContent=LANG[w[4]][0]}
+    const k=innerHeight*view.z/S;$('tag').style.transform=`translate(${innerWidth/2+(at[0]-x)*k}px,${innerHeight/2+(at[1]-y)*k-30}px) translate(-50%,-100%)`;$('tag').classList.add('on')}
+  else{$('tag').classList.remove('on');tagAt=null}
+}
+const nearest=p=>W.reduce((a,w)=>{const d=hypot(max(abs(w[0]-p[0])-w[2],0),w[1]-p[1]);return d<a[0]?[d,w]:a},[1e9,W[0]])[1];
+
+// ---------- Sound and playback ----------
+let ac,src,gain,buf,t0=0,playing=false,done=false;
+const songFile=fetch('song.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).catch(()=>null);
+function restart(){if(src)try{src.stop()}catch{}if(buf){src=ac.createBufferSource();src.buffer=buf;src.connect(gain);src.start()}t0=ac?ac.currentTime:performance.now()/1000}
+async function begin(){
+  $('go').disabled=true;
+  if(!ac)try{ac=new(window.AudioContext||webkitAudioContext)();ac.resume();gain=ac.createGain();gain.connect(ac.destination);const b=await songFile;if(b)buf=await ac.decodeAudioData(b)}catch(e){}
+  if(!buf)$('bm').hidden=true;restart();playing=true;document.body.classList.add('go');
+}
+function finish(){playing=false;done=true;document.body.classList.remove('go');$('go').disabled=false;$('go').textContent='Phir se dekho';$('hint').textContent='Tasveer ko drag karke ghumao.'}
+$('go').onclick=begin;$('br').onclick=restart;
+$('bm').onclick=e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',on);gain.gain.value=on?1:0};
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+
+// ---------- Touch: drag to tilt, tap a word to see its language ----------
+const cv=$('c');
+cv.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,m:0};cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.m+=abs(dx)+abs(dy);drag.x=e.clientX;drag.y=e.clientY;turn=min(max(turn-dx*.004,-.7),.7);tilt=min(max(tilt-dy*.003,-.4),.4)};
+cv.onpointerup=e=>{if(drag&&drag.m<8&&view){const k=innerHeight*view.z/view.S;tapPos=[view.x+(e.clientX-innerWidth/2)/k,view.y+(e.clientY-innerHeight/2)/k];tapAt=performance.now()/1000}drag=null};
+cv.onpointercancel=()=>drag=null;
+
+// ---------- Loop: lowers sharpness by itself on slow phones ----------
+let last=0,slow=0;
+function loop(ms){
+  requestAnimationFrame(loop);const now=ms/1000,dt=min(now-last,.1);last=now;
+  if(playing){slow=slow*.95+dt*.05;if(slow>.026&&ratio>.9){ratio=max(.9,ratio*.8);slow=.014;size()}}
+  if(!drag){turn*=exp(-dt*.7);tilt*=exp(-dt*.7)}
+  const t=playing?(ac?ac.currentTime:now)-t0:done?END+(now%1e4)*.4:.9;
+  if(playing&&t>=END)finish();
+  frame(max(t,0),now);
+}
+try{
+  const img=new Image();img.src='photo.jpg';
+  await Promise.all([img.decode(),Promise.race([Promise.all([document.fonts.load('700 54px "Playfair Display"','Iěığ'),document.fonts.load('italic 500 30px "Playfair Display"')]).catch(()=>{}),new Promise(r=>setTimeout(r,4000))])]);
+  build(img);size();window.still=(t,a=0)=>{turn=a;playing=true;frame(t,100)};
+  if(!window.TEST)requestAnimationFrame(loop);
+  $('go').disabled=false;$('go').textContent='Shuru karo';
+}catch(e){console.error(e);$('go').textContent='Is phone pe nahi chala';$('hint').textContent='Link ko Chrome ya Safari mein khol ke dekho.'}
+</script>
+</body></html>
